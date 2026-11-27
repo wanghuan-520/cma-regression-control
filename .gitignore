@@ -1,0 +1,7 @@
+config/local.json
+cmaeg/generated-*.json
+evidence/
+node_modules/
+*.log
+*.zip
+.DS_Store

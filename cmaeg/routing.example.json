@@ -1,0 +1,23 @@
+{
+  "expected_version": 1,
+  "routing": {
+    "version": 1,
+    "default_consumer": {
+      "name": "default",
+      "mentionable": false,
+      "non_human": true,
+      "reply": {
+        "auto_final": true
+      }
+    },
+    "default_targets": ["default"],
+    "max_targets": 1,
+    "reply_label": "never",
+    "addressing": {
+      "mentions": false,
+      "command": false,
+      "event_field": false,
+      "unknown_target_notice": false
+    }
+  }
+}

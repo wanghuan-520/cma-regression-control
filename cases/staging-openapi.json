@@ -1,0 +1,15 @@
+{
+  "id": "staging-openapi",
+  "description": "Confirm the staging public OpenAPI document is reachable and structurally valid.",
+  "runner": {
+    "command": [
+      "node",
+      "runners/staging-openapi.mjs"
+    ],
+    "timeoutMs": 30000
+  },
+  "policy": {
+    "maxAttempts": 2,
+    "requiredFailureConfirmations": 2
+  }
+}

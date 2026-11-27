@@ -1,0 +1,25 @@
+{
+  "repository": {
+    "owner": "ChronoAIProject",
+    "name": "cma",
+    "id": 1330597394
+  },
+  "github": {
+    "serviceSlug": "api-github"
+  },
+  "staging": {
+    "origin": "https://cma-staging.nyxid.ai"
+  },
+  "casesDirectory": "cases",
+  "observationSuite": "staging-openapi",
+  "trustedContractAuthors": [],
+  "trustedAuthorAssociations": [
+    "OWNER",
+    "MEMBER",
+    "COLLABORATOR"
+  ],
+  "writeComments": false,
+  "allowReopen": false,
+  "runnerTimeoutMs": 900000,
+  "requiredFailureConfirmations": 2
+}

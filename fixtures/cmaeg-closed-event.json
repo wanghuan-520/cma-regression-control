@@ -1,0 +1,17 @@
+{
+  "delivery_id": "local-delivery-0001",
+  "event": "issues",
+  "action": "closed",
+  "installation_id": 12345678,
+  "repository": {
+    "id": 1330597394,
+    "full_name": "ChronoAIProject/cma"
+  },
+  "number": 4106,
+  "html_url": "https://github.com/ChronoAIProject/cma/issues/4106",
+  "sender": {
+    "login": "local-fixture",
+    "type": "User"
+  },
+  "state": "closed"
+}

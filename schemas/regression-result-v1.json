@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chrono-ai.example/schemas/cma-regression-result-v1.json",
+  "title": "CMA regression result v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "issue",
+    "deliveryId",
+    "closeGeneration",
+    "suite",
+    "verdict",
+    "attempts",
+    "actions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "cma-regression-result/v1"
+    },
+    "issue": {
+      "type": "object",
+      "required": ["repository", "number"],
+      "properties": {
+        "repository": { "type": "string" },
+        "number": { "type": "integer", "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "deliveryId": { "type": "string" },
+    "closeGeneration": { "type": ["string", "null"], "format": "date-time" },
+    "suite": { "type": ["string", "null"] },
+    "verdict": {
+      "enum": [
+        "pass",
+        "product_fail",
+        "infra_error",
+        "inconclusive",
+        "blocked_no_test_spec",
+        "blocked_unknown_suite",
+        "waiting_for_deployment",
+        "stale_generation",
+        "skipped"
+      ]
+    },
+    "attempts": { "type": "array", "items": { "type": "object" } },
+    "actions": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": true
+}

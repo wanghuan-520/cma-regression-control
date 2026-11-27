@@ -1,0 +1,22 @@
+{
+  "name": "cma-regression-control",
+  "version": "0.1.0",
+  "private": true,
+  "description": "External controller for CMA staging regression checks triggered by GitHub issue closures.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check": "npm run test && npm run validate:skill && npm run validate:config",
+    "test": "node --test",
+    "validate:config": "node src/cli.mjs validate-config --config config/local.example.json",
+    "validate:event": "node src/cli.mjs validate-event --event fixtures/cmaeg-closed-event.json",
+    "validate:skill": "node scripts/validate-ornn-skill.mjs",
+    "list-cases": "node src/cli.mjs list-cases --config config/local.example.json",
+    "render:cmaeg-channel": "node scripts/render-cmaeg-channel.mjs"
+  },
+  "devDependencies": {
+    "yaml": "^2.9.1"
+  }
+}

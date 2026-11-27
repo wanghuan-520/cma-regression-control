@@ -27,6 +27,8 @@ export function validateConfig(input, { configDirectory = process.cwd() } = {}) 
 
   assert(typeof input.casesDirectory === "string" && input.casesDirectory.length > 0,
     "casesDirectory is required");
+  assert(typeof input.localContractsDirectory === "string" && input.localContractsDirectory.length > 0,
+    "localContractsDirectory is required");
   const observationSuite = input.observationSuite ?? null;
   assert(observationSuite === null
     || (typeof observationSuite === "string" && SUITE_ID.test(observationSuite)),
@@ -59,6 +61,7 @@ export function validateConfig(input, { configDirectory = process.cwd() } = {}) 
     github: { serviceSlug: input.github.serviceSlug },
     staging: { origin: stagingOrigin.origin },
     casesDirectory: resolve(configDirectory, "..", input.casesDirectory),
+    localContractsDirectory: resolve(configDirectory, "..", input.localContractsDirectory),
     observationSuite,
     trustedContractAuthors: input.trustedContractAuthors.map((value) => value.toLowerCase()),
     trustedAuthorAssociations: [...input.trustedAuthorAssociations],

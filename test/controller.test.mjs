@@ -27,6 +27,16 @@ const caseDefinition = {
   runner: { command: ["unused"], timeoutMs: 10000 }
 };
 const registry = { get: (id) => id === caseDefinition.id ? caseDefinition : null };
+const localContract = {
+  file: "issue-4106.json",
+  repository: { id: 1330597394, fullName: "ChronoAIProject/cma" },
+  issueNumber: 4106,
+  suite: "staging-openapi",
+  mode: "observe",
+  fixSha: null,
+  sourceUrl: "https://github.com/ChronoAIProject/cma/issues/4106"
+};
+const localContracts = { get: () => localContract };
 
 function issue(overrides = {}) {
   return {
@@ -196,6 +206,49 @@ test("the local observation suite runs without a contract and never reopens", as
   assert.equal(result.contract, null);
   assert.equal(result.reopened, false);
   assert.equal(github.log.includes("create_comment"), true);
+  assert.equal(github.log.includes("reopen_issue"), false);
+});
+
+test("an Issue-specific local contract is observe-only and can never reopen", async () => {
+  const github = new FakeGitHub({ comments: [] });
+  const result = await handleClosedIssue({
+    event,
+    config,
+    github,
+    registry,
+    localContracts,
+    runAttempt: attempts("product_fail", "product_fail")
+  });
+  assert.equal(result.verdict, "product_fail");
+  assert.equal(result.testSelection.source, "local_contract");
+  assert.equal(result.localContract.file, "issue-4106.json");
+  assert.equal(result.reopened, false);
+  assert.equal(result.reopenPlanned, false);
+  assert.equal(github.log.includes("reopen_issue"), false);
+});
+
+test("a trusted contract appearing during a local contract run invalidates the result", async () => {
+  const github = new FakeGitHub({ comments: [] });
+  const runAttempt = async () => {
+    github.comments = [contractComment("observe")];
+    return {
+      verdict: "pass",
+      assertion: "fixture_assertion",
+      detail: "fixture detail",
+      stagingBuild: null,
+      evidence: ["fixture evidence"]
+    };
+  };
+  const result = await handleClosedIssue({
+    event,
+    config,
+    github,
+    registry,
+    localContracts,
+    runAttempt
+  });
+  assert.equal(result.verdict, "inconclusive");
+  assert.equal(result.actions.includes("local_contract_superseded_no_reopen"), true);
   assert.equal(github.log.includes("reopen_issue"), false);
 });
 

@@ -16,4 +16,7 @@ The controller returns `schema: cma-regression-result/v1`.
 
 GitHub comments use a generation-specific hidden marker. Repeated delivery updates the same marker instead of creating a second conclusion. Reopen is ordered after the failure comment and is confirmed by the GitHub response.
 
-`testSelection.source` distinguishes `trusted_contract` from `local_observation`. A local observation suite is a repository-level smoke check, not evidence that an individual Issue fix regressed, and is therefore permanently ineligible for reopen.
+`testSelection.source` distinguishes `trusted_contract`, `local_contract`, and `local_observation`.
+Both local sources are permanently ineligible for reopen. A repository-local contract can map one
+Issue to a reviewed suite during zero-write rollout, but only a trusted GitHub comment contract can
+later authorize automatic mode.

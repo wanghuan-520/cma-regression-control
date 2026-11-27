@@ -11,7 +11,7 @@ if (!match) throw new Error("SKILL.md must start with YAML frontmatter");
 
 const frontmatter = parse(match[1]);
 assert(frontmatter.name === "cma-issue-regression", "skill name must match the root folder");
-assert(frontmatter.version === "1.0", "skill version must be the quoted string 1.0");
+assert(frontmatter.version === "1.1", "skill version must be the quoted string 1.1");
 assert(typeof frontmatter.description === "string" && frontmatter.description.length > 20,
   "skill description is required");
 assert(frontmatter.metadata?.category === "mixed", "metadata.category must be mixed");

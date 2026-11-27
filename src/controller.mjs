@@ -13,6 +13,7 @@ export async function handleClosedIssue({
   config,
   github,
   registry,
+  localContracts = null,
   runAttempt = executeCase,
   repositoryRoot = DEFAULT_ROOT
 }) {
@@ -68,6 +69,9 @@ export async function handleClosedIssue({
     });
   }
 
+  const localContract = contract
+    ? null
+    : localContracts?.get(config.repository.id, event.issueNumber) ?? null;
   const selection = contract
     ? {
         source: "trusted_contract",
@@ -75,6 +79,13 @@ export async function handleClosedIssue({
         mode: contract.mode,
         fixSha: contract.fixSha
       }
+    : localContract
+      ? {
+          source: "local_contract",
+          suite: localContract.suite,
+          mode: "observe",
+          fixSha: localContract.fixSha
+        }
     : config.observationSuite
       ? {
           source: "local_observation",
@@ -147,6 +158,13 @@ export async function handleClosedIssue({
     attempts,
     stagingBuild,
     testSelection: { source: selection.source },
+    localContract: localContract
+      ? {
+          mode: "observe",
+          file: localContract.file,
+          sourceUrl: localContract.sourceUrl
+        }
+      : null,
     contract: contract
       ? {
           mode: contract.mode,
@@ -174,10 +192,12 @@ export async function handleClosedIssue({
     result.verdict = "inconclusive";
     result.detail = contract
       ? "the trusted regression contract changed while the regression was running"
-      : "a trusted regression contract appeared while the observation suite was running";
+      : "a trusted regression contract appeared while the local regression selection was running";
     result.actions.push(contract
       ? "contract_changed_no_reopen"
-      : "observation_selection_changed_no_reopen");
+      : selection.source === "local_contract"
+        ? "local_contract_superseded_no_reopen"
+        : "observation_selection_changed_no_reopen");
   }
 
   if (!await isRegressionEligibleGeneration(github, event.issueNumber, closeGeneration)) {

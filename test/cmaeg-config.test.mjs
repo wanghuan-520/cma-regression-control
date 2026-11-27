@@ -33,6 +33,7 @@ test("renders a private CMAEG channel fixed to CMA closed issues", async () => {
     assert.deepEqual(request.sources[0].repository_ids, [1330597394]);
     assert.equal(request.provider.target.type, "existing_agent");
     assert.equal(request.profile.context.skills[0].id, "cma-issue-regression");
+    assert.equal(request.profile.context.skills[0].version, "1.1");
     assert.equal((await stat(output)).mode & 0o777, 0o600);
 
     await assert.rejects(

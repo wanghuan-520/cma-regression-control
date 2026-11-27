@@ -1,0 +1,15 @@
+{
+  "id": "responses-v2-authentication",
+  "description": "Issue #4179: confirm all five anonymous Responses v2 routes preserve the documented authentication_required JSON error.",
+  "runner": {
+    "command": [
+      "node",
+      "runners/responses-v2-authentication.mjs"
+    ],
+    "timeoutMs": 90000
+  },
+  "policy": {
+    "maxAttempts": 2,
+    "requiredFailureConfirmations": 2
+  }
+}

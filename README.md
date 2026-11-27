@@ -92,6 +92,7 @@ npm install
 npm run check
 npm run validate:event
 npm run list-cases
+npm run list-contracts
 ```
 
 ## Local dry run
@@ -112,6 +113,15 @@ The defaults are non-mutating:
   "allowReopen": false
 }
 ```
+
+Run the #4179 staging regression without reading or writing GitHub:
+
+```bash
+npm run run:issue-4179
+```
+
+This direct command only sends anonymous requests to the five fixed staging API
+paths. It does not load Issue content, comments, or credentials.
 
 Validate a captured CMAEG compact event without making a network request:
 
@@ -148,11 +158,19 @@ Fields:
   build identity or the result is `waiting_for_deployment`.
 - `mode` is `observe` or `auto`. Only `auto` can participate in reopen.
 
-CMAEG monitors every matching close event. When no trusted contract exists, the
-controller runs the locally configured `observationSuite`; it does not infer a
-test from untrusted Issue prose. The result is tagged `local_observation` and can
-never reopen the Issue. Set `observationSuite` to `null` to restore the
-`blocked_no_test_spec` behavior.
+CMAEG monitors every matching close event. Selection precedence is a trusted
+GitHub comment contract, then a reviewed repository-local contract from
+`contracts/`, then the configured `observationSuite`. Local contracts are
+observe-only by schema and can never reopen an Issue. The generic fallback is
+tagged `local_observation` and also can never reopen. Set `observationSuite` to
+`null` to restore `blocked_no_test_spec` for Issues without either contract.
+
+`contracts/issue-4179.json` maps Issue #4179 to
+`responses-v2-authentication`. The runner checks the five anonymous Responses v2
+retrieval, replay, output, top-level submission, and Agent-scoped submission
+routes for HTTP 401, a JSON content type, and
+`error.code=authentication_required`. Synthetic identifiers and an empty JSON
+submission body keep this check fixture-free and non-privileged.
 
 The included `staging-openapi` suite checks that `/openapi.json` is reachable and
 structurally valid. It is a smoke regression, not an Issue-specific behavioral
@@ -161,8 +179,10 @@ test. Add additional local runners and case definitions for real product areas.
 ## Two-day zero-write observation
 
 The initial rollout keeps `writeComments: false` and `allowReopen: false` for two
-full days. CMAEG deliveries may read Issue state/comments and run the allowlisted
-staging suite, but the controller only reports `would_create_comment` or
+full days. The clock starts only after the CMAEG channel has produced its first
+verified delivery; local tests alone do not count as channel observation.
+CMAEG deliveries may read Issue state/comments and run the allowlisted staging
+suite, but the controller only reports `would_create_comment` or
 `would_update_comment`; it cannot comment or reopen. After reviewing delivery and
 runner evidence, enable comment-only mode as a separate decision. Enabling
 `allowReopen` is a later decision and applies only to explicit trusted contracts
@@ -198,7 +218,7 @@ Live prerequisites must be verified before the channel write:
 - Installation `178446930` is approved for repository `1330597394`, or the actual
   current IDs are substituted.
 - The target CMA Agent owns a workspace containing this repository.
-- `cma-issue-regression` version `1.0` is available from Ornn to that Agent.
+- `cma-issue-regression` version `1.1` is available from Ornn to that Agent.
 - The target provider binding honors the chosen queue lifetime.
 
 Generate a full channel request without putting credentials in the repository:
@@ -242,9 +262,9 @@ For authoritative validation, ZIP exactly one root folder named
 skills remain private by default.
 
 The generic Codex `skill-creator` validator and Ornn use different frontmatter
-schemas: that generic validator rejects `version`, while Ornn requires the quoted
-`version: "1.0"` field. This package targets Ornn, so Ornn's service-side validator
-is authoritative.
+schemas: that generic validator rejects `version`, while Ornn requires a quoted
+major/minor version such as `version: "1.1"`. This package targets Ornn, so Ornn's
+service-side validator is authoritative.
 
 ## Result verdicts
 
@@ -266,6 +286,7 @@ is authoritative.
 cases/       trusted suite registry
 cmaeg/       channel source and non-human routing examples
 config/      local controller configuration
+contracts/   reviewed Issue-to-suite mappings; observe-only
 fixtures/    compact CMAEG event fixture
 ornn/        local Ornn skill package
 runners/     trusted staging assertions
@@ -277,7 +298,8 @@ test/        state-machine and runner tests
 
 ## Current limitations
 
-- Only the generic staging OpenAPI smoke suite exists.
+- The #4179 suite covers the current staging shared-observation mode. Switching
+  deployment feature modes remains outside this zero-write controller.
 - The runner can only compare `fix_sha` when staging returns
   `x-cma-build-sha`.
 - Local process execution is suitable for this prototype. Production should run

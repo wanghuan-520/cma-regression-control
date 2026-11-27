@@ -11,6 +11,7 @@
     "origin": "https://cma-staging.nyxid.ai"
   },
   "casesDirectory": "cases",
+  "localContractsDirectory": "contracts",
   "observationSuite": "staging-openapi",
   "trustedContractAuthors": [],
   "trustedAuthorAssociations": [

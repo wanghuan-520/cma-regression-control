@@ -6,9 +6,11 @@ import { dirname } from "node:path";
 import { loadConfig } from "./config.mjs";
 import { normalizeClosedIssueEvent } from "./event.mjs";
 import { loadCaseRegistry } from "./case-registry.mjs";
+import { loadLocalContractRegistry } from "./local-contracts.mjs";
 import { NyxidTransport } from "./nyxid-transport.mjs";
 import { GitHubClient } from "./github-client.mjs";
 import { handleClosedIssue } from "./controller.mjs";
+import { executeCase } from "./runner.mjs";
 import { ValidationError } from "./errors.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -36,6 +38,35 @@ async function main(argv) {
     return;
   }
 
+  if (command === "run-case") {
+    const issueNumber = Number(options.issue);
+    if (!options.suite) throw new ValidationError("--suite is required");
+    if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) {
+      throw new ValidationError("--issue must be a positive integer");
+    }
+    const caseDefinition = registry.get(options.suite);
+    if (!caseDefinition) throw new ValidationError(`unknown suite: ${options.suite}`);
+    const result = await executeCase({
+      caseDefinition,
+      context: {
+        repository: config.repository.fullName,
+        issueNumber,
+        stagingOrigin: config.staging.origin,
+        fixSha: null
+      },
+      repositoryRoot: ROOT,
+      defaultTimeoutMs: config.runnerTimeoutMs
+    });
+    print(result);
+    return;
+  }
+
+  const localContracts = await loadLocalContractRegistry(config.localContractsDirectory);
+  if (command === "list-contracts") {
+    print({ contracts: localContracts.list() });
+    return;
+  }
+
   if (command === "handle-event") {
     const event = await readJson(options.event, "--event");
     const transport = new NyxidTransport({ serviceSlug: config.github.serviceSlug });
@@ -44,13 +75,20 @@ async function main(argv) {
       owner: config.repository.owner,
       repo: config.repository.name
     });
-    const result = await handleClosedIssue({ event, config, github, registry, repositoryRoot: ROOT });
+    const result = await handleClosedIssue({
+      event,
+      config,
+      github,
+      registry,
+      localContracts,
+      repositoryRoot: ROOT
+    });
     print(result);
     return;
   }
 
   throw new ValidationError(
-    "usage: node src/cli.mjs <validate-config|validate-event|list-cases|handle-event> [--config path] [--event path|-]"
+    "usage: node src/cli.mjs <validate-config|validate-event|list-cases|list-contracts|run-case|handle-event> [options]"
   );
 }
 

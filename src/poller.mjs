@@ -6,6 +6,8 @@ const STATE_SCHEMA = "cma-closed-issue-poller/v1";
 const RESULT_SCHEMA = "cma-closed-issue-poll-result/v1";
 const OBSERVATION_HOURS = 48;
 const POLL_INTERVAL_MINUTES = 60;
+const MAX_POLL_GAP_MINUTES = 90;
+const MAX_SUCCESSFUL_POLL_HISTORY = 5000;
 const MAX_PROCESSED_GENERATIONS = 5000;
 
 export async function pollClosedIssues({
@@ -25,6 +27,9 @@ export async function pollClosedIssues({
     const existing = await readState(stateFile);
     const initialized = existing === null;
     const state = existing ?? createState(config, pollStartedAt);
+    state.successfulPolls ??= state.lastSuccessfulPollAt
+      ? [state.lastSuccessfulPollAt]
+      : [];
     validateState(state, config);
 
     const since = state.cursorAt;
@@ -85,6 +90,10 @@ export async function pollClosedIssues({
       state.cursorAt = pollStartedAt;
       state.lastSuccessfulPollAt = pollStartedAt;
       state.observationStartedAt ??= pollStartedAt;
+      if (state.successfulPolls.at(-1) !== pollStartedAt) {
+        state.successfulPolls.push(pollStartedAt);
+        state.successfulPolls = state.successfulPolls.slice(-MAX_SUCCESSFUL_POLL_HISTORY);
+      }
     }
     await writeState(stateFile, state);
 
@@ -119,6 +128,7 @@ function createState(config, pollStartedAt) {
     observationStartedAt: null,
     lastAttemptAt: null,
     lastSuccessfulPollAt: null,
+    successfulPolls: [],
     processedGenerations: []
   };
 }
@@ -143,6 +153,12 @@ function validateState(state, config) {
   if (!Array.isArray(state.processedGenerations)) {
     throw new Error("poll state processedGenerations must be an array");
   }
+  if (!Array.isArray(state.successfulPolls)) {
+    throw new Error("poll state successfulPolls must be an array");
+  }
+  for (const timestamp of state.successfulPolls) {
+    toIso(timestamp, "poll state successful poll timestamp");
+  }
   for (const item of state.processedGenerations) {
     if (!Number.isSafeInteger(item.issueNumber) || item.issueNumber < 1) {
       throw new Error("poll state contains an invalid Issue number");
@@ -155,7 +171,7 @@ function isCandidate(issue, baselineAt) {
   if (!issue || issue.pull_request || issue.state !== "closed") return false;
   if (!Number.isSafeInteger(issue.number) || issue.number < 1 || !issue.closed_at) return false;
   const closedAt = Date.parse(issue.closed_at);
-  return Number.isFinite(closedAt) && closedAt > Date.parse(baselineAt);
+  return Number.isFinite(closedAt) && closedAt >= Date.parse(baselineAt);
 }
 
 function compareCandidates(left, right) {
@@ -182,15 +198,30 @@ function generationKey(item) {
 }
 
 function observationStatus(state, pollStartedAt, config) {
-  const startedAt = state.observationStartedAt;
-  const elapsedHours = startedAt === null
+  const successfulPolls = [...new Set(state.successfulPolls)]
+    .sort((left, right) => Date.parse(left) - Date.parse(right));
+  let continuousStartedAt = successfulPolls[0] ?? null;
+  for (let index = 1; index < successfulPolls.length; index += 1) {
+    const gapMinutes = (Date.parse(successfulPolls[index]) - Date.parse(successfulPolls[index - 1])) / 60_000;
+    if (gapMinutes > MAX_POLL_GAP_MINUTES) {
+      continuousStartedAt = successfulPolls[index];
+    }
+  }
+  const continuousPolls = continuousStartedAt === null
     ? 0
-    : Math.max(0, (Date.parse(pollStartedAt) - Date.parse(startedAt)) / 3_600_000);
+    : successfulPolls.filter((timestamp) => Date.parse(timestamp) >= Date.parse(continuousStartedAt)).length;
+  const elapsedHours = continuousStartedAt === null
+    ? 0
+    : Math.max(0, (Date.parse(pollStartedAt) - Date.parse(continuousStartedAt)) / 3_600_000);
   return {
-    startedAt,
+    startedAt: continuousStartedAt,
+    firstStartedAt: state.observationStartedAt,
     requiredHours: OBSERVATION_HOURS,
+    pollIntervalMinutes: POLL_INTERVAL_MINUTES,
+    maxAllowedGapMinutes: MAX_POLL_GAP_MINUTES,
+    successfulPolls: continuousPolls,
     elapsedHours: Number(elapsedHours.toFixed(3)),
-    complete: startedAt !== null && elapsedHours >= OBSERVATION_HOURS,
+    complete: continuousStartedAt !== null && elapsedHours >= OBSERVATION_HOURS,
     writeComments: config.writeComments,
     allowReopen: config.allowReopen
   };

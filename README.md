@@ -130,6 +130,10 @@ cycle establishes the baseline and the zero-write observation start time. Later
 cycles query only Issues updated since the stored cursor, ignore pull requests,
 and process each close generation once.
 
+The observation window requires continuous successful hourly polls. A gap longer
+than 90 minutes starts a new continuous 48-hour window, so laptop sleep or an
+offline scheduler cannot be mistaken for completed observation.
+
 If an Issue regression fails because of infrastructure, the cursor is retained
 and that generation is retried on the next hourly cycle. Successful generations
 are recorded immediately, so rerunning a partially failed hour does not repeat
@@ -172,8 +176,8 @@ Fields:
 - `mode` is `observe` or `auto`. Only `auto` can participate in reopen.
 
 The poller handles every newly observed close generation. Selection precedence
-is a trusted GitHub comment contract, then a reviewed repository-local contract from
-`contracts/`, then the configured `observationSuite`. Local contracts are
+is a trusted GitHub comment contract, then a reviewed repository-local contract
+from `contracts/`, then the configured `observationSuite`. Local contracts are
 observe-only by schema and can never reopen an Issue. The generic fallback is
 tagged `local_observation` and also can never reopen. Set `observationSuite` to
 `null` to restore `blocked_no_test_spec` for Issues without either contract.

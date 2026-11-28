@@ -156,3 +156,30 @@ test("a failed generation is retried without advancing the polling cursor", asyn
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test("a polling gap restarts the continuous observation window", async () => {
+  const directory = await mkdtemp(resolve(tmpdir(), "cma-poller-"));
+  const stateFile = resolve(directory, "state.json");
+  const github = new FakeGitHub([[], []]);
+
+  try {
+    await pollClosedIssues({
+      config, github, registry: {}, localContracts: {}, stateFile,
+      now: () => new Date("2026-11-28T00:00:00.000Z"),
+      processIssue: async () => ({ verdict: "pass", actions: [] })
+    });
+    const afterGap = await pollClosedIssues({
+      config, github, registry: {}, localContracts: {}, stateFile,
+      now: () => new Date("2026-11-28T02:00:00.000Z"),
+      processIssue: async () => ({ verdict: "pass", actions: [] })
+    });
+
+    assert.equal(afterGap.observation.firstStartedAt, "2026-11-28T00:00:00.000Z");
+    assert.equal(afterGap.observation.startedAt, "2026-11-28T02:00:00.000Z");
+    assert.equal(afterGap.observation.successfulPolls, 1);
+    assert.equal(afterGap.observation.elapsedHours, 0);
+    assert.equal(afterGap.observation.complete, false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

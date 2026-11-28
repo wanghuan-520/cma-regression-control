@@ -29,6 +29,8 @@ export function validateConfig(input, { configDirectory = process.cwd() } = {}) 
     "casesDirectory is required");
   assert(typeof input.localContractsDirectory === "string" && input.localContractsDirectory.length > 0,
     "localContractsDirectory is required");
+  assert(typeof input.polling?.stateFile === "string" && input.polling.stateFile.length > 0,
+    "polling.stateFile is required");
   const observationSuite = input.observationSuite ?? null;
   assert(observationSuite === null
     || (typeof observationSuite === "string" && SUITE_ID.test(observationSuite)),
@@ -62,6 +64,11 @@ export function validateConfig(input, { configDirectory = process.cwd() } = {}) 
     staging: { origin: stagingOrigin.origin },
     casesDirectory: resolve(configDirectory, "..", input.casesDirectory),
     localContractsDirectory: resolve(configDirectory, "..", input.localContractsDirectory),
+    polling: {
+      stateFile: resolve(configDirectory, "..", input.polling.stateFile),
+      intervalMinutes: 60,
+      observationHours: 48
+    },
     observationSuite,
     trustedContractAuthors: input.trustedContractAuthors.map((value) => value.toLowerCase()),
     trustedAuthorAssociations: [...input.trustedAuthorAssociations],

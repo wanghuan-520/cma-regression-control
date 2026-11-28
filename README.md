@@ -11,47 +11,38 @@ configuration.
 ## Runtime architecture
 
 ```text
-GitHub App webhook
+Hourly scheduler
         |
         v
-CMAEG verified GitHub integration and durable receipt
+closed-Issue poller ---- NyxID api-github proxy ---- GitHub
         |
-        | issues / closed, repository ID 1330597394
+        | new issue_number + closed_at generation
         v
-CMA existing Agent turn ---- loads Ornn skill cma-issue-regression
-        |                                  |
-        +------------------------> local controller
-                                           |
-                              allowlisted staging runner
-                                           |
-                                           v
-                                      CMA staging
-                                           |
-                              structured pass/fail evidence
-                                           |
-                                           v
-                          NyxID api-github proxy
-                              |             |
-                           comment       guarded reopen
+local controller ---- allowlisted staging runner ---- CMA staging
+        |
+        v
+structured evidence
+        |
+        +---- optional comment
+        +---- separately gated reopen
 ```
 
-CMAEG is the real-time entry. It receives and verifies the GitHub App webhook,
-deduplicates the delivery, filters it through a GitHub channel, and dispatches a
-compact event to an existing CMA Agent. This repository does not expose another
-webhook server.
+The default entry is a one-shot poll command scheduled once per hour. It queries
+closed Issues updated since the last successful cursor and deduplicates each
+`issue_number + closed_at` close generation in a private local state file. The
+first run establishes a baseline and does not replay historical closed Issues.
+CMAEG remains an optional real-time entry, but it is not required for polling.
 
 NyxID brokers GitHub credentials. The controller never receives a raw GitHub
-token. Ornn packages the execution instructions. HECA can be used to develop or
-review the Agent/worktree, but it is not an event transport and is not required
-in the production path.
+token. The published Ornn skill and CMA Agent workspace remain available for an
+Agent-hosted deployment. HECA can be used to develop or review the worktree, but
+neither HECA nor CMAEG is required by the hourly polling path.
 
 ## Why no CMA code change is required
 
-The integration uses CMAEG's existing GitHub source and CMA's existing Agent
-provider binding. Runtime behavior lives in this repository, the Ornn skill, and
-the CMAEG channel configuration. CMA only needs to be deployed at a version that
-already supports durable GitHub dispatch, non-human routing, existing-Agent
-targets, and the selected queue lifetime.
+The polling process is an external client of GitHub and CMA staging. Runtime
+behavior lives in this repository and calls existing public staging routes. It
+does not patch, import, or deploy the CMA source tree.
 
 ## Safety model
 
@@ -66,6 +57,8 @@ targets, and the selected queue lifetime.
 - Runner commands are argument arrays and execute with `shell: false`.
 - A non-zero runner exit is infrastructure failure even if it wrote a product
   failure result.
+- Poll state is written atomically, held mode `0600`, ignored by Git, and guarded
+  by a single-process lock. Failed close generations do not advance the cursor.
 - Product failure must repeat for the configured confirmation count.
 - Infrastructure failure, inconsistent attempts, deployment mismatch, and stale
   close generations never reopen an Issue.
@@ -81,9 +74,8 @@ targets, and the selected queue lifetime.
 - An authenticated `nyxid` CLI with access to the `api-github` service for live
   reads or writes.
 - Network access from the runner to the configured staging origin.
-- For live CMAEG use: a verified GitHub App integration, an approved installation
-  binding for repository ID `1330597394`, a CMA Agent with this workspace, and the
-  Ornn skill installed for that Agent.
+- A scheduler capable of invoking one local command every hour. CMAEG and a
+  GitHub App are not required for this mode.
 
 Install the development dependency and run all local checks:
 
@@ -123,6 +115,27 @@ npm run run:issue-4179
 This direct command only sends anonymous requests to the five fixed staging API
 paths. It does not load Issue content, comments, or credentials.
 
+## Hourly closed-Issue polling
+
+Run one polling cycle with the non-mutating example configuration:
+
+```bash
+npm run poll:closed-issues
+```
+
+The command performs one cycle and exits. Schedule that command once per hour;
+do not keep a busy polling process running. State is stored at
+`state/closed-issue-poller.json`, which is ignored by Git. Its first successful
+cycle establishes the baseline and the zero-write observation start time. Later
+cycles query only Issues updated since the stored cursor, ignore pull requests,
+and process each close generation once.
+
+If an Issue regression fails because of infrastructure, the cursor is retained
+and that generation is retried on the next hourly cycle. Successful generations
+are recorded immediately, so rerunning a partially failed hour does not repeat
+them. The command reports `nextPollAt`, observation elapsed hours, and whether the
+48-hour window is complete; it never changes mutation flags automatically.
+
 Validate a captured CMAEG compact event without making a network request:
 
 ```bash
@@ -158,8 +171,8 @@ Fields:
   build identity or the result is `waiting_for_deployment`.
 - `mode` is `observe` or `auto`. Only `auto` can participate in reopen.
 
-CMAEG monitors every matching close event. Selection precedence is a trusted
-GitHub comment contract, then a reviewed repository-local contract from
+The poller handles every newly observed close generation. Selection precedence
+is a trusted GitHub comment contract, then a reviewed repository-local contract from
 `contracts/`, then the configured `observationSuite`. Local contracts are
 observe-only by schema and can never reopen an Issue. The generic fallback is
 tagged `local_observation` and also can never reopen. Set `observationSuite` to
@@ -179,14 +192,14 @@ test. Add additional local runners and case definitions for real product areas.
 ## Two-day zero-write observation
 
 The initial rollout keeps `writeComments: false` and `allowReopen: false` for two
-full days. The clock starts only after the CMAEG channel has produced its first
-verified delivery; local tests alone do not count as channel observation.
-CMAEG deliveries may read Issue state/comments and run the allowlisted staging
-suite, but the controller only reports `would_create_comment` or
-`would_update_comment`; it cannot comment or reopen. After reviewing delivery and
-runner evidence, enable comment-only mode as a separate decision. Enabling
-`allowReopen` is a later decision and applies only to explicit trusted contracts
-with `"mode":"auto"`.
+full days. The clock starts only after the first hourly poll has successfully
+queried GitHub and persisted its cursor; local unit tests and direct staging runs
+do not count. Polling cycles may read Issue state/comments and run the allowlisted
+staging suite, but the controller only reports `would_create_comment` or
+`would_update_comment`; it cannot comment or reopen. Completing 48 hours only
+produces review evidence. Enabling comment-only mode requires a separate human
+decision. Enabling `allowReopen` is a later, independent decision and applies only
+to explicit trusted contracts with `"mode":"auto"`.
 
 ## Enabling comments and reopen
 
@@ -205,10 +218,11 @@ Enable mutations in stages:
 The result comment marker includes repository, Issue number, and `closed_at` close
 generation. Redelivery updates the same generation-specific comment.
 
-## CMAEG channel setup
+## Optional CMAEG real-time entry
 
-Do not point GitHub directly at this repository. Configure the existing CMAEG
-GitHub App webhook and channel instead.
+Use this section only when hourly latency is no longer acceptable. Do not point
+GitHub directly at this repository; configure a verified CMAEG GitHub App webhook
+and channel instead.
 
 Live prerequisites must be verified before the channel write:
 
@@ -292,6 +306,7 @@ ornn/        local Ornn skill package
 runners/     trusted staging assertions
 schemas/     result JSON Schema
 scripts/     local validation and config generation
+state/       ignored hourly polling cursor and processed generations
 src/         controller, GitHub client, NyxID transport, and CLI
 test/        state-machine and runner tests
 ```
@@ -302,8 +317,10 @@ test/        state-machine and runner tests
   deployment feature modes remains outside this zero-write controller.
 - The runner can only compare `fix_sha` when staging returns
   `x-cma-build-sha`.
+- Hourly polling can observe a closure up to 60 minutes late and does not provide
+  CMAEG's webhook receipt or durable-dispatch guarantees.
 - Local process execution is suitable for this prototype. Production should run
   the controller inside the Agent's bounded workspace with retained logs and
   deployment-specific egress policy.
-- CMAEG and Ornn resource IDs must be read back from the live control planes; do
-  not assume the example IDs are current.
+- Optional CMAEG and Ornn resource IDs must be read back from the live control
+  planes; do not assume the example IDs are current.

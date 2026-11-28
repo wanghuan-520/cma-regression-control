@@ -15,6 +15,7 @@
     "validate:skill": "node scripts/validate-ornn-skill.mjs",
     "list-cases": "node src/cli.mjs list-cases --config config/local.example.json",
     "list-contracts": "node src/cli.mjs list-contracts --config config/local.example.json",
+    "poll:closed-issues": "node src/cli.mjs poll-closed-issues --config config/local.example.json",
     "run:issue-4179": "node src/cli.mjs run-case --config config/local.example.json --suite responses-v2-authentication --issue 4179",
     "render:cmaeg-channel": "node scripts/render-cmaeg-channel.mjs"
   },

@@ -1,6 +1,7 @@
 config/local.json
 cmaeg/generated-*.json
 evidence/
+state/
 node_modules/
 *.log
 *.zip

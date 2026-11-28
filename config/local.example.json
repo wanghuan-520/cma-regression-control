@@ -12,6 +12,9 @@
   },
   "casesDirectory": "cases",
   "localContractsDirectory": "contracts",
+  "polling": {
+    "stateFile": "state/closed-issue-poller.json"
+  },
   "observationSuite": "staging-openapi",
   "trustedContractAuthors": [],
   "trustedAuthorAssociations": [

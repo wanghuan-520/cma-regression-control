@@ -11,6 +11,7 @@ import { NyxidTransport } from "./nyxid-transport.mjs";
 import { GitHubClient } from "./github-client.mjs";
 import { handleClosedIssue } from "./controller.mjs";
 import { executeCase } from "./runner.mjs";
+import { pollClosedIssues } from "./poller.mjs";
 import { ValidationError } from "./errors.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -67,28 +68,39 @@ async function main(argv) {
     return;
   }
 
-  if (command === "handle-event") {
-    const event = await readJson(options.event, "--event");
+  if (command === "handle-event" || command === "poll-closed-issues") {
+    const event = command === "handle-event"
+      ? await readJson(options.event, "--event")
+      : null;
     const transport = new NyxidTransport({ serviceSlug: config.github.serviceSlug });
     const github = new GitHubClient({
       transport,
       owner: config.repository.owner,
       repo: config.repository.name
     });
-    const result = await handleClosedIssue({
-      event,
-      config,
-      github,
-      registry,
-      localContracts,
-      repositoryRoot: ROOT
-    });
+    const result = command === "handle-event"
+      ? await handleClosedIssue({
+          event,
+          config,
+          github,
+          registry,
+          localContracts,
+          repositoryRoot: ROOT
+        })
+      : await pollClosedIssues({
+          config,
+          github,
+          registry,
+          localContracts,
+          repositoryRoot: ROOT
+        });
     print(result);
+    if (result.errors?.length > 0) process.exitCode = 1;
     return;
   }
 
   throw new ValidationError(
-    "usage: node src/cli.mjs <validate-config|validate-event|list-cases|list-contracts|run-case|handle-event> [options]"
+    "usage: node src/cli.mjs <validate-config|validate-event|list-cases|list-contracts|run-case|handle-event|poll-closed-issues> [options]"
   );
 }
 

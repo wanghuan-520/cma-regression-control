@@ -8,6 +8,16 @@ export class GitHubClient {
     return this.transport.request(`${this.base}/issues/${number}`);
   }
 
+  listClosedIssuesUpdatedSince(since) {
+    const query = new URLSearchParams({
+      state: "closed",
+      sort: "updated",
+      direction: "asc",
+      since
+    });
+    return this.#listPages(`${this.base}/issues?${query}`);
+  }
+
   listIssueEvents(number) {
     return this.#listPages(`${this.base}/issues/${number}/events`);
   }
